@@ -9,7 +9,9 @@ estructura base; el broker de mensajería y la integración con el frontend del 
 - groupId `com.cesvasza.chat.claude.springboot`, artifactId `chat-reat-backend`.
 - Paquete base `com.cesvasza.chat.claude.springboot.chatreatbackend.app`
   (clase principal `ChatReatBackendApplication`).
-- Capas: `models` (entidades JPA), `dtos` (records), `mappers`, `repositories`, `services`, `controllers` (REST).
+- Capas: `models` (entidades JPA), `dtos` (records), `mappers`, `repositories`, `services`, `controllers` (REST),
+  `exceptions` (`ResourceNotFoundException`, `GlobalExceptionHandler` con `ProblemDetail`) y `config`
+  (vacío; aquí irán el broker y CORS).
 - Base de datos H2 en memoria; consola en `http://localhost:8080/h2-console`; health en
   `http://localhost:8080/actuator/health`.
 - Ejecutar: `./mvnw -DskipTests spring-boot:run` (Windows: `.\mvnw.cmd -DskipTests spring-boot:run`).

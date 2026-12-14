@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: add-entity-to-existing
+expected_outcome: |
+  Adds a Usuario slice to the existing inventario-app project using its base package
+  com.cesvasza.chat.claude.springboot.inventarioapp.app: entity with password and timestamps, record DTO without
+  password/created_at/updated_at, mapper with toDto/toEntity, JpaRepository, service, REST controller; project still compiles.
+context:
+  scaffold_script: place-files.sh

@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: basic-rest-api
+expected_outcome: |
+  A compiling Maven project tienda-api (Java 21, Spring Boot >= 4.0.6, jar, Maven Wrapper, application.properties)
+  with groupId com.cesvasza.chat.claude.springboot, base package com.cesvasza.chat.claude.springboot.tiendaapi.app,
+  and a Product slice: entity in models, record DTO in dtos, mapper with toDto/toEntity, JpaRepository,
+  service and REST controller returning DTOs. CLAUDE.md lists the skill and its trigger rules.

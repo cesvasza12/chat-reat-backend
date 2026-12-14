@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layouts/base :: layout(~{::title}, ~{::section})}">
+<head>
+    <title>Inicio | {{appTitle}}</title>
+</head>
+<body>
+<section class="text-center">
+    <h1 class="text-3xl font-bold mb-4">{{appTitle}}</h1>
+    <p class="text-slate-600">Aplicación Spring Boot con Thymeleaf y Tailwind CSS.</p>
+</section>
+</body>
+</html>

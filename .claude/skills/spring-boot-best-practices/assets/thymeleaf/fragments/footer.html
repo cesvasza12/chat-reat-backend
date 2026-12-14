@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<body>
+<footer th:fragment="footer" class="bg-white border-t border-slate-200">
+    <div class="max-w-5xl mx-auto px-4 py-4 text-center text-sm text-slate-500">
+        &copy; <span th:text="${#temporals.year(#temporals.createNow())}">2026</span> {{appTitle}}
+    </div>
+</footer>
+</body>
+</html>

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: web-monolith-thymeleaf
+expected_outcome: |
+  A compiling Maven project crm-clientes with Thymeleaf views using a shared layout (layouts/base.html,
+  fragments/header.html, fragments/footer.html) with semantic header/main/footer and Tailwind CSS,
+  a Cliente/Customer slice with record DTO, mapper, JpaRepository, service, view controller and REST controller.

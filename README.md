@@ -40,12 +40,16 @@ usuarios conectados. Los usuarios conectados se guardan solo en memoria.
 | SEND (mensaje) | `/app/chat.send` | `{ "content": "hola" }` (el username sale de la sesión) |
 | SUBSCRIBE | `/topic/messages` | `{ id, username, content, sentAt }` |
 | SUBSCRIBE | `/topic/users` | `[{ username, connectedAt }]` |
+| SUBSCRIBE | `/topic/events` | `{ type: "JOINED" \| "LEFT", username, message, occurredAt }` (p. ej. `"Pedro se ha conectado al chat"`) |
+| SUBSCRIBE | `/user/queue/joined` | `{ username, connectedAt }` (confirmación del join, solo para ese cliente) |
 | SUBSCRIBE | `/user/queue/errors` | `{ "error": "..." }` (solo para el cliente que lo provocó) |
 | GET | `/api/messages` | últimos 50 mensajes, del más antiguo al más reciente |
 | GET | `/api/users` | usuarios conectados |
 
 - `sentAt` lo pone el servidor (ISO-8601, UTC).
 - Al cerrar la conexión el usuario se quita y se publica la nueva lista en `/topic/users`.
+- Cada entrada (primer join de la sesión) y cada salida se anuncian en `/topic/events`. Los avisos no se
+  guardan: solo los reciben los clientes conectados en ese momento.
 - Orígenes permitidos del frontend: `app.cors.allowed-origins` en `application.properties`
   (por defecto `http://localhost:5173,http://localhost:3000`).
 

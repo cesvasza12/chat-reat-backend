@@ -6,6 +6,7 @@ import com.cesvasza.chat.claude.springboot.chatreatbackend.app.dtos.ErrorMessage
 import com.cesvasza.chat.claude.springboot.chatreatbackend.app.dtos.JoinRequest;
 import com.cesvasza.chat.claude.springboot.chatreatbackend.app.dtos.SendMessageRequest;
 import com.cesvasza.chat.claude.springboot.chatreatbackend.app.exceptions.ChatException;
+import com.cesvasza.chat.claude.springboot.chatreatbackend.app.services.ChatEventService;
 import com.cesvasza.chat.claude.springboot.chatreatbackend.app.services.ChatMessageService;
 import com.cesvasza.chat.claude.springboot.chatreatbackend.app.services.ConnectedUserService;
 import jakarta.validation.Valid;
@@ -30,25 +31,34 @@ public class ChatWebSocketController {
 
     private final ChatMessageService messageService;
     private final ConnectedUserService userService;
+    private final ChatEventService eventService;
     private final SimpMessagingTemplate messagingTemplate;
 
     public ChatWebSocketController(ChatMessageService messageService, ConnectedUserService userService,
-            SimpMessagingTemplate messagingTemplate) {
+            ChatEventService eventService, SimpMessagingTemplate messagingTemplate) {
         this.messageService = messageService;
         this.userService = userService;
+        this.eventService = eventService;
         this.messagingTemplate = messagingTemplate;
     }
 
     /**
-     * Une la sesión al chat: confirma solo a este cliente en {@code /user/queue/joined} y publica la lista
-     * actualizada de usuarios conectados en {@code /topic/users}.
+     * Une la sesión al chat: confirma solo a este cliente en {@code /user/queue/joined}, publica la lista
+     * actualizada de usuarios conectados en {@code /topic/users} y avisa a todos en {@code /topic/events}
+     * (p. ej. "Pedro se ha conectado al chat").
      */
     @MessageMapping("/chat.join")
     @SendToUser(destinations = "/queue/joined", broadcast = false)
     public ConnectedUserDto join(@Payload @Valid JoinRequest request, SimpMessageHeaderAccessor headers) {
+        Map<String, Object> attributes = sessionAttributes(headers);
+        // Si la sesión ya se había unido (join repetido), no se vuelve a anunciar.
+        boolean firstJoin = !attributes.containsKey(USERNAME_ATTR);
         ConnectedUserDto joined = userService.join(headers.getSessionId(), request.username());
-        sessionAttributes(headers).put(USERNAME_ATTR, joined.username());
+        attributes.put(USERNAME_ATTR, joined.username());
         messagingTemplate.convertAndSend("/topic/users", userService.list());
+        if (firstJoin) {
+            messagingTemplate.convertAndSend("/topic/events", eventService.joined(joined.username()));
+        }
         return joined;
     }
 

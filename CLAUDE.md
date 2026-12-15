@@ -1,25 +1,60 @@
 # CLAUDE.md
 
-Backend del chat (`chat-reat-backend`) en Spring Boot. Se construye paso a paso: por ahora solo existe la
-estructura base; el broker de mensajería y la integración con el frontend del chat se agregarán más adelante.
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 ## Proyecto
-- Java 21, Spring Boot 4.2.0, Maven con Maven Wrapper, packaging jar, configuración en
-  `src/main/resources/application.properties`.
+Backend del chat (`chat-reat-backend`): WebSocket/STOMP + REST. Java 21, Spring Boot 4.2.0, Maven Wrapper,
+packaging jar, configuración en `src/main/resources/application.properties`.
 - groupId `com.cesvasza.chat.claude.springboot`, artifactId `chat-reat-backend`.
-- Paquete base `com.cesvasza.chat.claude.springboot.chatreatbackend.app`
-  (clase principal `ChatReatBackendApplication`).
-- Capas: `models` (entidades JPA), `dtos` (records), `mappers`, `repositories`, `services`, `controllers` (REST),
-  `exceptions` (`ResourceNotFoundException`, `ChatException`, `GlobalExceptionHandler` con `ProblemDetail`)
-  y `config` (`WebSocketConfig`, `CorsConfig`).
-- Chat: WebSocket + STOMP con broker simple en memoria. Endpoint `/ws`; el cliente envía a `/app/chat.join`
-  y `/app/chat.send`, se suscribe a `/topic/messages`, `/topic/users` y `/user/queue/errors`. REST:
-  `GET /api/messages`, `GET /api/users`. Mensajes (`ChatMessage`) en H2; usuarios conectados en memoria
-  (`ConnectedUserService`). Orígenes del frontend en `app.cors.allowed-origins`. Contrato completo en README.md.
-- Base de datos H2 en memoria; consola en `http://localhost:8080/h2-console`; health en
-  `http://localhost:8080/actuator/health`.
-- Ejecutar: `./mvnw -DskipTests spring-boot:run` (Windows: `.\mvnw.cmd -DskipTests spring-boot:run`).
-- Compilar: `./mvnw -q -DskipTests package`; tests: `./mvnw test`.
+- Paquete base `com.cesvasza.chat.claude.springboot.chatreatbackend.app` (clase principal `ChatReatBackendApplication`).
+- El frontend está en `../chat-reat-frontend` (React + Vite, puerto 5173); en desarrollo Vite reenvía `/api` y
+  `/ws` al backend (:8080), así que usa rutas relativas.
+
+## Comandos
+Windows (PowerShell) usa `.\mvnw.cmd`; en bash `./mvnw`.
+- Ejecutar: `.\mvnw.cmd -DskipTests spring-boot:run`
+- Compilar: `.\mvnw.cmd -q -DskipTests package`
+- Todos los tests: `.\mvnw.cmd test`
+- Una clase: `.\mvnw.cmd test -Dtest=ChatWebSocketIntegrationTest`
+- Un método: `.\mvnw.cmd test "-Dtest=ChatWebSocketIntegrationTest#sendingWithoutJoiningReturnsPrivateError"`
+- Consola H2: `http://localhost:8080/h2-console` (JDBC `jdbc:h2:mem:chatreatbackend`, usuario `sa`, sin contraseña).
+- Health: `http://localhost:8080/actuator/health`.
+
+## Arquitectura
+- Capas: `models` → `repositories` → `services` → `controllers`; DTOs como `record` en `dtos`, conversión
+  explícita en `mappers`; `exceptions` (`ResourceNotFoundException`, `ChatException`, `GlobalExceptionHandler`
+  con `ProblemDetail` para REST); `config` (`WebSocketConfig`, `CorsConfig`).
+- Dos tipos de estado:
+  - `ChatMessage`: entidad JPA persistida en H2 (`ChatMessageService`).
+  - `ConnectedUser`: `record` solo en memoria (no es entidad JPA), en un `ConcurrentHashMap` de
+    `ConnectedUserService` indexado por id de sesión WebSocket.
+- Flujo STOMP (broker simple en memoria, endpoint `/ws`; ver `WebSocketConfig`, `ChatWebSocketController`,
+  `WebSocketEventListener`):
+  - `/app/chat.join`: registra la sesión, guarda el username en los *session attributes* (`USERNAME_ATTR`),
+    responde solo a ese cliente en `/user/queue/joined` y publica la lista en `/topic/users`. Los nombres son
+    únicos sin distinguir mayúsculas. En el primer join de la sesión publica además un `ChatEventDto` `JOINED`
+    en `/topic/events` ("Pedro se ha conectado al chat"); los textos se crean en `ChatEventService`.
+  - `/app/chat.send`: el username sale de la sesión, nunca del payload; sin join previo lanza `ChatException`.
+    El mensaje guardado se publica en `/topic/messages`.
+  - Los errores de mensajería (`ChatException`, validación) se manejan con `@MessageExceptionHandler` y van
+    privados a `/user/queue/errors`; `GlobalExceptionHandler` solo cubre REST.
+  - `SessionDisconnectEvent` quita al usuario, republica `/topic/users` y publica un evento `LEFT` en
+    `/topic/events`. Los eventos no se persisten.
+  - `setPreserveReceiveOrder` / `setPreservePublishOrder` son intencionales: garantizan que las suscripciones
+    del cliente estén activas antes de procesar su join. No quitarlos.
+- REST (`ChatRestController`): `GET /api/messages` (últimos 50, del más antiguo al más reciente),
+  `GET /api/users`.
+- `sentAt` lo pone el servidor, truncado a milisegundos (precisión de `Date` en el frontend).
+- Orígenes del frontend permitidos (WS y REST) en `app.cors.allowed-origins`.
+- El contrato completo de destinos y payloads está en README.md: mantenerlo sincronizado si cambia.
+
+## Tests
+- Todos son `@SpringBootTest` completos. `ChatWebSocketIntegrationTest` levanta un puerto aleatorio y usa
+  `WebSocketStompClient` + `JacksonJsonMessageConverter` (Jackson 3, el de Boot 4).
+
+## Notas del repo
+- `.claude/skills/spring-boot-best-practices-workspace/` contiene salidas de evals de la skill (tienda-api,
+  inventario-app, crm-clientes): no son parte de esta app; exclúyelas de búsquedas y cambios.
 
 ## Available skills
 - `spring-boot-best-practices` (`.claude/skills/spring-boot-best-practices/`): genera y mantiene proyectos

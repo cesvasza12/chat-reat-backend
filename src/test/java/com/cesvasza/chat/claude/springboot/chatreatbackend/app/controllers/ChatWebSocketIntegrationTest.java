@@ -2,6 +2,7 @@ package com.cesvasza.chat.claude.springboot.chatreatbackend.app.controllers;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.cesvasza.chat.claude.springboot.chatreatbackend.app.dtos.ChatEventDto;
 import com.cesvasza.chat.claude.springboot.chatreatbackend.app.dtos.ChatMessageDto;
 import com.cesvasza.chat.claude.springboot.chatreatbackend.app.dtos.ConnectedUserDto;
 import com.cesvasza.chat.claude.springboot.chatreatbackend.app.dtos.ErrorMessageDto;
@@ -76,6 +77,36 @@ class ChatWebSocketIntegrationTest {
         ana.disconnect();
         assertThat(betoUsers.poll(5, TimeUnit.SECONDS)).extracting(ConnectedUserDto::username).containsExactly("beto");
         beto.disconnect();
+    }
+
+    @Test
+    void joiningAndLeavingIsAnnouncedToEveryone() throws Exception {
+        StompSession observer = connect();
+        StompSession pedro = connect();
+        BlockingQueue<ChatEventDto> events = subscribe(observer, "/topic/events", ChatEventDto.class);
+        BlockingQueue<ConnectedUserDto> pedroJoined = subscribe(pedro, "/user/queue/joined", ConnectedUserDto.class);
+
+        pedro.send("/app/chat.join", new JoinRequest("Pedro"));
+        ChatEventDto joined = events.poll(5, TimeUnit.SECONDS);
+        assertThat(joined).isNotNull();
+        assertThat(joined.type()).isEqualTo(ChatEventDto.Type.JOINED);
+        assertThat(joined.username()).isEqualTo("Pedro");
+        assertThat(joined.message()).isEqualTo("Pedro se ha conectado al chat");
+        assertThat(joined.occurredAt()).isNotNull();
+        assertThat(pedroJoined.poll(5, TimeUnit.SECONDS)).isNotNull();
+
+        // Un join repetido de la misma sesión no se vuelve a anunciar.
+        pedro.send("/app/chat.join", new JoinRequest("Pedro"));
+        assertThat(pedroJoined.poll(5, TimeUnit.SECONDS)).isNotNull();
+
+        pedro.disconnect();
+        ChatEventDto left = events.poll(5, TimeUnit.SECONDS);
+        assertThat(left).isNotNull();
+        assertThat(left.type()).isEqualTo(ChatEventDto.Type.LEFT);
+        assertThat(left.message()).isEqualTo("Pedro ha salido del chat");
+        assertThat(events).isEmpty();
+
+        observer.disconnect();
     }
 
     @Test

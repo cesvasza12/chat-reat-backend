@@ -26,11 +26,54 @@ Paquete base `com.cesvasza.chat.claude.springboot.chatreatbackend.app`:
 | `services` | Lógica de negocio y transacciones |
 | `controllers` | Controladores REST |
 | `exceptions` | Excepciones de dominio y manejo global de errores |
-| `config` | Configuración (broker, CORS) — vacío por ahora |
+| `config` | `WebSocketConfig` (broker STOMP) y `CorsConfig` |
+
+## Chat en tiempo real (WebSocket + STOMP)
+
+El backend actúa como broker: recibe mensajes del frontend, los guarda en H2 y los reenvía a todos los
+usuarios conectados. Los usuarios conectados se guardan solo en memoria.
+
+| Tipo | Destino | Payload |
+|---|---|---|
+| Conexión | `ws://localhost:8080/ws` | — |
+| SEND (unirse) | `/app/chat.join` | `{ "username": "ana" }` |
+| SEND (mensaje) | `/app/chat.send` | `{ "content": "hola" }` (el username sale de la sesión) |
+| SUBSCRIBE | `/topic/messages` | `{ id, username, content, sentAt }` |
+| SUBSCRIBE | `/topic/users` | `[{ username, connectedAt }]` |
+| SUBSCRIBE | `/user/queue/errors` | `{ "error": "..." }` (solo para el cliente que lo provocó) |
+| GET | `/api/messages` | últimos 50 mensajes, del más antiguo al más reciente |
+| GET | `/api/users` | usuarios conectados |
+
+- `sentAt` lo pone el servidor (ISO-8601, UTC).
+- Al cerrar la conexión el usuario se quita y se publica la nueva lista en `/topic/users`.
+- Orígenes permitidos del frontend: `app.cors.allowed-origins` en `application.properties`
+  (por defecto `http://localhost:5173,http://localhost:3000`).
+
+Ejemplo con `@stomp/stompjs`:
+
+```js
+const client = new Client({ brokerURL: 'ws://localhost:8080/ws' });
+client.onConnect = () => {
+  client.subscribe('/topic/messages', m => console.log(JSON.parse(m.body)));
+  client.subscribe('/topic/users', m => console.log(JSON.parse(m.body)));
+  client.subscribe('/user/queue/errors', m => console.error(JSON.parse(m.body)));
+  client.publish({ destination: '/app/chat.join', body: JSON.stringify({ username: 'ana' }) });
+  client.publish({ destination: '/app/chat.send', body: JSON.stringify({ content: 'hola' }) });
+};
+client.activate();
+```
+
+## Ejecutar con el frontend
+
+El frontend está en `../chat-reat-frontend` (React + Vite). En desarrollo, Vite reenvía `/api` y `/ws`
+al backend (proxy en su `vite.config.js`), así que el frontend usa rutas relativas.
+
+1. Backend (puerto 8080): `.\mvnw.cmd -DskipTests spring-boot:run`
+2. Frontend (puerto 5173), en `../chat-reat-frontend`: `npm install` (solo la primera vez) y `npm run dev`
+3. Abrir http://localhost:5173 en dos pestañas, conectarse con nombres distintos y chatear.
 
 ## Hoja de ruta
 
 1. Estructura base del proyecto ✅
-2. Dominio del chat (usuarios, salas, mensajes)
-3. Broker de mensajería
-4. Integración con el frontend (CORS, endpoints / WebSocket)
+2. Broker de mensajes: mensajes en H2, usuarios conectados, WebSocket/STOMP y REST ✅
+3. Integración con el frontend del chat ✅

@@ -10,8 +10,12 @@ estructura base; el broker de mensajería y la integración con el frontend del 
 - Paquete base `com.cesvasza.chat.claude.springboot.chatreatbackend.app`
   (clase principal `ChatReatBackendApplication`).
 - Capas: `models` (entidades JPA), `dtos` (records), `mappers`, `repositories`, `services`, `controllers` (REST),
-  `exceptions` (`ResourceNotFoundException`, `GlobalExceptionHandler` con `ProblemDetail`) y `config`
-  (vacío; aquí irán el broker y CORS).
+  `exceptions` (`ResourceNotFoundException`, `ChatException`, `GlobalExceptionHandler` con `ProblemDetail`)
+  y `config` (`WebSocketConfig`, `CorsConfig`).
+- Chat: WebSocket + STOMP con broker simple en memoria. Endpoint `/ws`; el cliente envía a `/app/chat.join`
+  y `/app/chat.send`, se suscribe a `/topic/messages`, `/topic/users` y `/user/queue/errors`. REST:
+  `GET /api/messages`, `GET /api/users`. Mensajes (`ChatMessage`) en H2; usuarios conectados en memoria
+  (`ConnectedUserService`). Orígenes del frontend en `app.cors.allowed-origins`. Contrato completo en README.md.
 - Base de datos H2 en memoria; consola en `http://localhost:8080/h2-console`; health en
   `http://localhost:8080/actuator/health`.
 - Ejecutar: `./mvnw -DskipTests spring-boot:run` (Windows: `.\mvnw.cmd -DskipTests spring-boot:run`).

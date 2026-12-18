@@ -8,6 +8,8 @@ import com.cesvasza.chat.claude.springboot.chatreatbackend.app.dtos.ConnectedUse
 import com.cesvasza.chat.claude.springboot.chatreatbackend.app.dtos.ErrorMessageDto;
 import com.cesvasza.chat.claude.springboot.chatreatbackend.app.dtos.JoinRequest;
 import com.cesvasza.chat.claude.springboot.chatreatbackend.app.dtos.SendMessageRequest;
+import com.cesvasza.chat.claude.springboot.chatreatbackend.app.dtos.TypingDto;
+import com.cesvasza.chat.claude.springboot.chatreatbackend.app.dtos.TypingRequest;
 import com.cesvasza.chat.claude.springboot.chatreatbackend.app.repositories.ChatMessageRepository;
 import java.lang.reflect.Type;
 import java.util.concurrent.BlockingQueue;
@@ -107,6 +109,39 @@ class ChatWebSocketIntegrationTest {
         assertThat(events).isEmpty();
 
         observer.disconnect();
+    }
+
+    @Test
+    void typingStateIsBroadcastWithTheSessionUsername() throws Exception {
+        StompSession ana = connect();
+        StompSession pedro = connect();
+        BlockingQueue<TypingDto> anaTyping = subscribe(ana, "/topic/typing", TypingDto.class);
+        BlockingQueue<ConnectedUserDto> pedroJoined = subscribe(pedro, "/user/queue/joined", ConnectedUserDto.class);
+
+        pedro.send("/app/chat.join", new JoinRequest("Pedro"));
+        assertThat(pedroJoined.poll(5, TimeUnit.SECONDS)).isNotNull();
+
+        pedro.send("/app/chat.typing", new TypingRequest(true));
+        assertThat(anaTyping.poll(5, TimeUnit.SECONDS)).isEqualTo(new TypingDto("Pedro", true));
+
+        pedro.send("/app/chat.typing", new TypingRequest(false));
+        assertThat(anaTyping.poll(5, TimeUnit.SECONDS)).isEqualTo(new TypingDto("Pedro", false));
+
+        ana.disconnect();
+        pedro.disconnect();
+    }
+
+    @Test
+    void typingWithoutJoiningReturnsPrivateErrorAndIsNotBroadcast() throws Exception {
+        StompSession anonymous = connect();
+        BlockingQueue<ErrorMessageDto> errors = subscribe(anonymous, "/user/queue/errors", ErrorMessageDto.class);
+        BlockingQueue<TypingDto> typing = subscribe(anonymous, "/topic/typing", TypingDto.class);
+
+        anonymous.send("/app/chat.typing", new TypingRequest(true));
+
+        assertThat(errors.poll(5, TimeUnit.SECONDS)).extracting(ErrorMessageDto::error).asString().contains("unirte");
+        assertThat(typing).isEmpty();
+        anonymous.disconnect();
     }
 
     @Test

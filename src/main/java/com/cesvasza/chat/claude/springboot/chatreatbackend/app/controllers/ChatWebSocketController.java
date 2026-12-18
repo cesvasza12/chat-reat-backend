@@ -5,6 +5,8 @@ import com.cesvasza.chat.claude.springboot.chatreatbackend.app.dtos.ConnectedUse
 import com.cesvasza.chat.claude.springboot.chatreatbackend.app.dtos.ErrorMessageDto;
 import com.cesvasza.chat.claude.springboot.chatreatbackend.app.dtos.JoinRequest;
 import com.cesvasza.chat.claude.springboot.chatreatbackend.app.dtos.SendMessageRequest;
+import com.cesvasza.chat.claude.springboot.chatreatbackend.app.dtos.TypingDto;
+import com.cesvasza.chat.claude.springboot.chatreatbackend.app.dtos.TypingRequest;
 import com.cesvasza.chat.claude.springboot.chatreatbackend.app.exceptions.ChatException;
 import com.cesvasza.chat.claude.springboot.chatreatbackend.app.services.ChatEventService;
 import com.cesvasza.chat.claude.springboot.chatreatbackend.app.services.ChatMessageService;
@@ -22,7 +24,8 @@ import org.springframework.messaging.simp.annotation.SendToUser;
 import org.springframework.stereotype.Controller;
 
 /**
- * Endpoints STOMP del chat. El cliente envía a {@code /app/chat.join} y {@code /app/chat.send}.
+ * Endpoints STOMP del chat. El cliente envía a {@code /app/chat.join}, {@code /app/chat.send} y
+ * {@code /app/chat.typing}.
  */
 @Controller
 public class ChatWebSocketController {
@@ -66,11 +69,26 @@ public class ChatWebSocketController {
     @MessageMapping("/chat.send")
     @SendTo("/topic/messages")
     public ChatMessageDto send(@Payload @Valid SendMessageRequest request, SimpMessageHeaderAccessor headers) {
+        return messageService.save(joinedUsername(headers), request.content());
+    }
+
+    /**
+     * Reenvía a todos en {@code /topic/typing} que este usuario está (o ha dejado de estar) escribiendo.
+     * El propio emisor también lo recibe; el cliente debe ignorar su propio nombre.
+     */
+    @MessageMapping("/chat.typing")
+    @SendTo("/topic/typing")
+    public TypingDto typing(@Payload @Valid TypingRequest request, SimpMessageHeaderAccessor headers) {
+        return eventService.typing(joinedUsername(headers), request.typing());
+    }
+
+    /** Username guardado en la sesión al unirse. Sin join previo lanza {@link ChatException}. */
+    private static String joinedUsername(SimpMessageHeaderAccessor headers) {
         Object username = sessionAttributes(headers).get(USERNAME_ATTR);
         if (username == null) {
             throw new ChatException("Debes unirte al chat (/app/chat.join) antes de enviar mensajes");
         }
-        return messageService.save(username.toString(), request.content());
+        return username.toString();
     }
 
     @MessageExceptionHandler(ChatException.class)

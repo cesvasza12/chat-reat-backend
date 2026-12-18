@@ -2,6 +2,7 @@ package com.cesvasza.chat.claude.springboot.chatreatbackend.app.services;
 
 import com.cesvasza.chat.claude.springboot.chatreatbackend.app.dtos.ChatEventDto;
 import com.cesvasza.chat.claude.springboot.chatreatbackend.app.dtos.ChatEventDto.Type;
+import com.cesvasza.chat.claude.springboot.chatreatbackend.app.dtos.TypingDto;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import org.springframework.stereotype.Service;
@@ -19,6 +20,11 @@ public class ChatEventService {
 
     public ChatEventDto left(String username) {
         return create(Type.LEFT, username, username + " ha salido del chat");
+    }
+
+    /** Estado "escribiendo" de un usuario, listo para publicar en {@code /topic/typing}. */
+    public TypingDto typing(String username, boolean typing) {
+        return new TypingDto(username, typing);
     }
 
     /** La hora se trunca a milisegundos, igual que {@code sentAt} de los mensajes, para ordenarlos juntos. */

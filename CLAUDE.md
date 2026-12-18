@@ -36,6 +36,9 @@ Windows (PowerShell) usa `.\mvnw.cmd`; en bash `./mvnw`.
     en `/topic/events` ("Pedro se ha conectado al chat"); los textos se crean en `ChatEventService`.
   - `/app/chat.send`: el username sale de la sesión, nunca del payload; sin join previo lanza `ChatException`.
     El mensaje guardado se publica en `/topic/messages`.
+  - `/app/chat.typing` (`TypingRequest { typing }`): exige join igual que `send` (`joinedUsername`) y reenvía
+    `TypingDto { username, typing }` a `/topic/typing`. Sin estado en el servidor: la caducidad la hace el
+    cliente (heartbeat cada ~3 s, caduca a los ~5 s).
   - Los errores de mensajería (`ChatException`, validación) se manejan con `@MessageExceptionHandler` y van
     privados a `/user/queue/errors`; `GlobalExceptionHandler` solo cubre REST.
   - `SessionDisconnectEvent` quita al usuario, republica `/topic/users` y publica un evento `LEFT` en

@@ -9,7 +9,7 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 
 /**
- * Mensaje de chat persistido en H2. La hora ({@code sentAt}) la asigna el servidor al recibirlo.
+ * Mensaje de chat persistido en PostgreSQL (Supabase); la tabla la crea Flyway. La hora ({@code sentAt}) la asigna el servidor al recibirlo.
  */
 @Entity
 @Table(name = "chat_messages")

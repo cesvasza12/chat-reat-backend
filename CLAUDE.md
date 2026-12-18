@@ -17,7 +17,9 @@ Windows (PowerShell) usa `.\mvnw.cmd`; en bash `./mvnw`.
 - Todos los tests: `.\mvnw.cmd test`
 - Una clase: `.\mvnw.cmd test -Dtest=ChatWebSocketIntegrationTest`
 - Un método: `.\mvnw.cmd test "-Dtest=ChatWebSocketIntegrationTest#sendingWithoutJoiningReturnsPrivateError"`
-- Consola H2: `http://localhost:8080/h2-console` (JDBC `jdbc:h2:mem:chatreatbackend`, usuario `sa`, sin contraseña).
+- Base de datos: PostgreSQL en Supabase. Credenciales en `DB_URL` / `DB_USERNAME` / `DB_PASSWORD` (variables de
+  entorno o `.env` en la raíz, ignorado por git; plantilla en `.env.example`). Usar el *Session pooler*
+  (`aws-1-us-east-2.pooler.supabase.com`, usuario `postgres.<ref>`): el host directo es solo IPv6.
 - Health: `http://localhost:8080/actuator/health`.
 
 ## Arquitectura
@@ -25,7 +27,10 @@ Windows (PowerShell) usa `.\mvnw.cmd`; en bash `./mvnw`.
   explícita en `mappers`; `exceptions` (`ResourceNotFoundException`, `ChatException`, `GlobalExceptionHandler`
   con `ProblemDetail` para REST); `config` (`WebSocketConfig`, `CorsConfig`).
 - Dos tipos de estado:
-  - `ChatMessage`: entidad JPA persistida en H2 (`ChatMessageService`).
+  - `ChatMessage`: entidad JPA persistida en PostgreSQL (`ChatMessageService`). El esquema y los datos iniciales
+    los crea Flyway (`src/main/resources/db/migration`, `V1__create_chat_messages.sql`); Hibernate solo valida
+    (`ddl-auto=validate`). Cambios de esquema = nueva migración `V<n>__...sql`, nunca editar una aplicada.
+    El SQL debe ser estándar para que corra también en H2.
   - `ConnectedUser`: `record` solo en memoria (no es entidad JPA), en un `ConcurrentHashMap` de
     `ConnectedUserService` indexado por id de sesión WebSocket.
 - Flujo STOMP (broker simple en memoria, endpoint `/ws`; ver `WebSocketConfig`, `ChatWebSocketController`,
@@ -52,7 +57,8 @@ Windows (PowerShell) usa `.\mvnw.cmd`; en bash `./mvnw`.
 - El contrato completo de destinos y payloads está en README.md: mantenerlo sincronizado si cambia.
 
 ## Tests
-- Todos son `@SpringBootTest` completos. `ChatWebSocketIntegrationTest` levanta un puerto aleatorio y usa
+- Todos son `@SpringBootTest` completos con `@ActiveProfiles("test")`: H2 en memoria
+  (`src/test/resources/application-test.properties`) con las mismas migraciones Flyway; no tocan Supabase. `ChatWebSocketIntegrationTest` levanta un puerto aleatorio y usa
   `WebSocketStompClient` + `JacksonJsonMessageConverter` (Jackson 3, el de Boot 4).
 
 ## Notas del repo

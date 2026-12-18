@@ -9,7 +9,28 @@ Backend del chat en Spring Boot 4.2 / Java 21 / Maven. Se construye paso a paso.
 ```
 
 - Health: http://localhost:8080/actuator/health
-- Consola H2: http://localhost:8080/h2-console (JDBC URL `jdbc:h2:mem:chatreatbackend`, usuario `sa`, sin contraseña)
+
+### Base de datos (PostgreSQL en Supabase)
+
+Las credenciales se leen de variables de entorno `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, o de un archivo
+`.env` en la raíz (no se sube a git). Copia `.env.example` como `.env` y rellénalo con la conexión
+*Session pooler* de Supabase (Connect → JDBC); el host directo `db.<ref>.supabase.co` es solo IPv6:
+
+```properties
+DB_URL=jdbc:postgresql://aws-1-us-east-2.pooler.supabase.com:5432/postgres?sslmode=require
+DB_USERNAME=postgres.<project-ref>
+DB_PASSWORD=tu-contraseña
+```
+
+El `.env` se lee como `.properties`: escribe `\\` para una barra invertida en la contraseña.
+
+El esquema lo crea **Flyway** al arrancar (`src/main/resources/db/migration`): `V1__create_chat_messages.sql`
+crea la tabla `chat_messages` y la puebla con mensajes de ejemplo. Se aplica una sola vez (queda registrada en
+`flyway_schema_history`), así que el seed no se duplica. Hibernate solo valida (`ddl-auto=validate`). Para
+cambiar el esquema, añade una nueva migración `V2__...sql`; no edites las ya aplicadas.
+
+Los tests usan H2 en memoria (perfil `test`, `src/test/resources/application-test.properties`) con las mismas
+migraciones, así que no tocan Supabase.
 
 Compilar: `.\mvnw.cmd -q -DskipTests package` · Tests: `.\mvnw.cmd test`
 
@@ -30,7 +51,7 @@ Paquete base `com.cesvasza.chat.claude.springboot.chatreatbackend.app`:
 
 ## Chat en tiempo real (WebSocket + STOMP)
 
-El backend actúa como broker: recibe mensajes del frontend, los guarda en H2 y los reenvía a todos los
+El backend actúa como broker: recibe mensajes del frontend, los guarda en PostgreSQL (Supabase) y los reenvía a todos los
 usuarios conectados. Los usuarios conectados se guardan solo en memoria.
 
 | Tipo | Destino | Payload |
@@ -86,3 +107,4 @@ al backend (proxy en su `vite.config.js`), así que el frontend usa rutas relati
 1. Estructura base del proyecto ✅
 2. Broker de mensajes: mensajes en H2, usuarios conectados, WebSocket/STOMP y REST ✅
 3. Integración con el frontend del chat ✅
+4. Migración a PostgreSQL (Supabase) con Flyway y datos iniciales ✅
